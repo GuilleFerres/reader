@@ -1,0 +1,14 @@
+---
+description: Convenciones de commits y ramas de Reader
+alwaysApply: true
+---
+
+# Git
+
+- Ramas (las crea Claude, no tú): `REA-<n>/<tipo>/<slug-kebab>`.
+- Commits: `<tipo>(<ámbito>): <resumen en imperativo y minúsculas> [REA-<n>]`
+  - Tipos: `feat|fix|chore|docs|refactor|test|perf|ci|build|style`
+  - Ámbitos: `web|mobile|core|api|ui|repo|agents|docs`
+  - Ej.: `feat(core): add reading status transitions [REA-12]`
+- Un commit = un cambio lógico que compila y pasa tests.
+- El hook `.githooks/commit-msg` rechaza mensajes que no cumplan el formato.

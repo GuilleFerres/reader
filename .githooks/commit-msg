@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Valida Conventional Commits + código de tarea: <tipo>(<ámbito>): <resumen> [REA-<n>]
+msg_file="$1"
+first_line=$(head -n1 "$msg_file")
+
+# Permitir merges y reverts generados por git
+if [[ "$first_line" =~ ^(Merge|Revert) ]]; then exit 0; fi
+
+pattern='^(feat|fix|chore|docs|refactor|test|perf|ci|build|style)(\((web|mobile|core|api|ui|repo|agents|docs)\))?!?: .+ \[REA-[0-9]+\]$'
+if [[ ! "$first_line" =~ $pattern ]]; then
+  echo "✖ Mensaje de commit inválido:"
+  echo "    $first_line"
+  echo "  Formato: <tipo>(<ámbito>): <resumen> [REA-<n>]"
+  echo "  Ej.:     feat(web): add reading status selector [REA-12]"
+  exit 1
+fi

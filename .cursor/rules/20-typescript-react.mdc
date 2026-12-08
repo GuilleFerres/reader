@@ -1,0 +1,30 @@
+---
+description: Estándares de TypeScript y React para apps y paquetes compartidos
+globs: apps/**/*.ts,apps/**/*.tsx,packages/**/*.ts,packages/**/*.tsx
+alwaysApply: false
+---
+
+# TypeScript / React
+
+## Arquitectura
+- Lógica de negocio, tipos de dominio y esquemas Zod → `packages/core`. Nunca dupliques esa lógica en `apps/*`.
+- `packages/core` no importa nada de `react-dom`, `react-native` ni APIs del navegador.
+- Acceso a datos remotos → `packages/api`; las apps lo consumen vía hooks de TanStack Query.
+- Estructura de `apps/web/src`: `features/<feature>/{components,hooks,routes}`, `shared/`, `app/`.
+
+## Código
+- TypeScript `strict`. Prohibido `any` y `@ts-ignore` salvo comentario que lo justifique.
+- Componentes funcionales, props tipadas con `type`, un componente exportado por archivo.
+- Estado de servidor con TanStack Query; estado local con `useState`/`useReducer`. Sin estado global salvo necesidad justificada.
+- Nombres: componentes `PascalCase.tsx`, hooks `useXxx.ts`, resto `camelCase.ts`.
+- Estados de lectura: usa siempre el tipo `ReadingStatus` de `packages/core` (`want_to_read | reading | read`).
+
+## UI y accesibilidad
+- Elementos semánticos, `label` en todos los inputs, foco visible, navegación por teclado.
+- Textos de UI en español, centralizados para poder internacionalizar después.
+- Diseño mobile-first y responsive.
+
+## Tests
+- Vitest + Testing Library en web: prueba comportamiento (lo que ve/hace el usuario), no detalles internos.
+- Lógica de `packages/core` con tests unitarios puros.
+- Cada criterio de aceptación de la spec tiene al menos un test.

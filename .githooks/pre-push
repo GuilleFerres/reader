@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# Quality gate antes de subir al remoto:
+#  1. Nombre de rama REA-<n>/<tipo>/<slug>
+#  2. docs/reviews/REA-<n>.md con último veredicto APPROVED de Codex
+#  3. Sin cambios de código posteriores al commit revisado
+# Bypass excepcional (solo el usuario, p.ej. bootstrap de main): ALLOW_UNREVIEWED_PUSH=1 git push ...
+set -euo pipefail
+
+if [[ "${ALLOW_UNREVIEWED_PUSH:-0}" == "1" ]]; then
+  echo "⚠ pre-push: gate desactivado manualmente (ALLOW_UNREVIEWED_PUSH=1)."
+  exit 0
+fi
+
+branch_re='^REA-([0-9]+)/(feat|fix|chore|docs|refactor|test|perf|ci|build|style)/[a-z0-9]+(-[a-z0-9]+)*$'
+fail=0
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+  [[ "$local_sha" =~ ^0+$ ]] && continue   # borrado de rama remota
+  branch="${remote_ref#refs/heads/}"
+
+  if [[ "$branch" == "main" ]]; then
+    echo "✖ Push directo a main prohibido. Abre una PR desde una rama REA-<n>/<tipo>/<slug>."
+    fail=1; continue
+  fi
+  if [[ ! "$branch" =~ $branch_re ]]; then
+    echo "✖ Rama '$branch' no cumple REA-<n>/<tipo>/<slug-kebab>."
+    fail=1; continue
+  fi
+
+  task="REA-${BASH_REMATCH[1]}"
+  review="docs/reviews/${task}.md"
+  content=$(git show "${local_sha}:${review}" 2>/dev/null || true)
+  if [[ -z "$content" ]]; then
+    echo "✖ Falta ${review} en ${branch}. Pide la revisión de Codex antes de subir."
+    fail=1; continue
+  fi
+
+  verdict=$(grep -E '^Veredicto:' <<<"$content" | tail -1 | sed -E 's/^Veredicto:[[:space:]]*//' | tr -d '[:space:]')
+  reviewed=$(grep -E '^Commit revisado:' <<<"$content" | tail -1 | sed -E 's/^Commit revisado:[[:space:]]*//' | tr -d '[:space:]')
+
+  if [[ "$verdict" != "APPROVED" ]]; then
+    echo "✖ Último veredicto de Codex para ${task}: '${verdict:-ninguno}'. Se requiere APPROVED."
+    fail=1; continue
+  fi
+  if ! git cat-file -e "${reviewed}^{commit}" 2>/dev/null; then
+    echo "✖ 'Commit revisado' (${reviewed:-vacío}) no existe en el repo."
+    fail=1; continue
+  fi
+  changed=$(git diff --name-only "$reviewed" "$local_sha" -- . ':(exclude)docs/reviews/' || true)
+  if [[ -n "$changed" ]]; then
+    echo "✖ Hay cambios posteriores a la revisión de Codex (${reviewed:0:8}):"
+    sed 's/^/    /' <<<"$changed"
+    echo "  Pide una nueva iteración de revisión."
+    fail=1; continue
+  fi
+  echo "✔ ${branch}: revisión de Codex APPROVED sobre ${reviewed:0:8}."
+done
+
+exit $fail
